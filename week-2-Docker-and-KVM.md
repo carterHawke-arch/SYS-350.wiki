@@ -76,6 +76,7 @@ virt-install \
     --graphics vnc,listen=127.0.0.1,port=-1 \
     --boot uefi
 ```
+
 #### Creating a snapshot of a running VM's disk
 ```
 virsh snapshot-create-as -domain ubuntu-server \
@@ -138,3 +139,14 @@ docker rm web-server
 ```
 docker rmi nginx:latest
 ```
+<img width="468" height="133" alt="image" src="https://github.com/user-attachments/assets/78cc66f7-7dfb-4775-93bf-b10bf7b8717b" />
+
+<img width="497" height="101" alt="image" src="https://github.com/user-attachments/assets/4d93be73-4a90-40ab-8462-eb3e69c1717e" />
+
+<img width="440" height="51" alt="image" src="https://github.com/user-attachments/assets/7baf7bfa-a968-440c-8bf7-9d938d74beb6" />
+
+<img width="336" height="94" alt="image" src="https://github.com/user-attachments/assets/3b1cc3f6-17ba-45cb-bc62-553e184bb08e" />
+
+<img width="410" height="142" alt="image" src="https://github.com/user-attachments/assets/d6c526bd-29cd-42e1-9ebd-952276da62b5" />
+
+ 
