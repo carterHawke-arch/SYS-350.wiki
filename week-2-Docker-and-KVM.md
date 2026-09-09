@@ -213,4 +213,32 @@ docker compose down
 docker compose down -v
 ```
 
+## Docker snapshot and recovery
+
+- Export container configuration
+```
+docker inspect mycontainer > backups/mycontainer-config.json
+```
+- Save a container image to a tar file
+```
+docker save myimage:latest | gzip > backups/myimage-latest.tar.gz
+```
+- Backup named volumes
+```
+docker run -rm \
+-v myvolume:/data:ro \
+-v $(pwd)/backups:/backup \
+alpine tar czf /backup/myvolume-backup.tar.gz -C /data .
+```
+- Restore a saved image
+```
+docker load < backups/myimage-latest.tar.gz
+```
+- Restore a volume from backup
+```
+docker run -rm \
+-v myvolume:/data \
+-v $(pwd)/backups:/backup \
+alpine tar xzf /backup/myvolume-backup.tar.gz -C /data
+```
 
