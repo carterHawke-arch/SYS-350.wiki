@@ -76,6 +76,9 @@ virt-install \
     --graphics vnc,listen=127.0.0.1,port=-1 \
     --boot uefi
 ```
+#### Navigate to Virtual Machines at the local address of the server at port 9090 to finish configuring the vm
+
+<img width="794" height="314" alt="image" src="https://github.com/user-attachments/assets/cce7fb22-38c0-4ee6-b1ac-ac220118bc0b" />
 
 #### Creating a snapshot of a running VM's disk
 ```
@@ -85,6 +88,10 @@ virsh snapshot-create-as -domain ubuntu-server \
 
 virsh snapshot-list ubuntu-server
 
+```
+<img width="515" height="155" alt="image" src="https://github.com/user-attachments/assets/22dec21b-6f73-42d5-b7cf-d0ad116cfac7" />
+
+```
 virsh snapshot-revert ubuntu-server -snapshotname "pre-upgrade"
 
 virsh snapshot-delete ubuntu-server -snapshotname "pre-upgrade"
@@ -95,7 +102,6 @@ virsh snapshot-delete ubuntu-server -snapshotname "pre-upgrade"
 ```
 qemu-img resize /var/lib/libvirt/images/vm-disk.qcow2 +10G
 ```
-notes...
 
 ## Installing Docker
 
@@ -139,14 +145,72 @@ docker rm web-server
 ```
 docker rmi nginx:latest
 ```
-<img width="468" height="133" alt="image" src="https://github.com/user-attachments/assets/78cc66f7-7dfb-4775-93bf-b10bf7b8717b" />
 
-<img width="497" height="101" alt="image" src="https://github.com/user-attachments/assets/4d93be73-4a90-40ab-8462-eb3e69c1717e" />
 
-<img width="440" height="51" alt="image" src="https://github.com/user-attachments/assets/7baf7bfa-a968-440c-8bf7-9d938d74beb6" />
+####
 
-<img width="336" height="94" alt="image" src="https://github.com/user-attachments/assets/3b1cc3f6-17ba-45cb-bc62-553e184bb08e" />
+```
+YAML
+services:
+  web:
+    image: nginx:latest
+    ports:
+      - "8080:80"
+    volumes:
+      - ./html:/usr/share/nginx/html:ro
+    depends_on:
+      - app
 
-<img width="410" height="142" alt="image" src="https://github.com/user-attachments/assets/d6c526bd-29cd-42e1-9ebd-952276da62b5" />
+  app:
+    image: python:3.12-slim
+    environment:
+      - DATABASE_URL=postgres: /db:5432/myapp
+    volumes:
+      - app-data:/app/data
 
- 
+  db:
+    image: postgres:15
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_PASSWORD=secret
+
+volumes:
+  app-data:
+  pg-data:
+```
+
+- Start all services defined in docker-compose.yml
+```
+docker compose up -d
+```
+
+<img width="322" height="174" alt="image" src="https://github.com/user-attachments/assets/d2226391-0fb1-44e4-aab1-37ec08b26e04" />
+
+
+- View running services
+```
+docker compose ps
+```
+
+<img width="1099" height="101" alt="image" src="https://github.com/user-attachments/assets/5465da18-682a-449c-942c-5e7d4d29d1d8" />
+
+
+- View logs for all services
+```
+docker compose logs -f
+```
+
+<img width="1090" height="142" alt="image" src="https://github.com/user-attachments/assets/5277a6bf-1f31-4560-b13f-f21e1ad0e2d5" />
+
+
+- Stop and remove all services
+```
+docker compose down
+```
+- Stop and remove including volumes
+```
+docker compose down -v
+```
+
+
