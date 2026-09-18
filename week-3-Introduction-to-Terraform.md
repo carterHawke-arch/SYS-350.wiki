@@ -70,6 +70,8 @@ override.tf.json
 *_override.tf.json
 EOF
 ```
+- create and add ssh key
+
 #### Required student_name variable (every configuration)
 ```
 variable "student_name" {
@@ -84,14 +86,14 @@ variable "student_name" {
 ```
 #### Coordinate ports with your partner before applying
 ```
-# terraform.tfvars (student A: jsmith)
-student_name = "jsmith"
-web_port     = 8080
+# terraform.tfvars (student A: carter)
+student_name = "carterh"
+web_port     = 9999
 ssh_port     = 2222
 
-# terraform.tfvars (student B: mgarcia)
-student_name = "mgarcia"
-web_port     = 8081
+# terraform.tfvars (student B: trevor)
+student_name = ""
+web_port     = 10000
 ssh_port     = 2223
 ```
 
@@ -165,9 +167,11 @@ output "container_ip" {
 #### Initialize, plan, and apply
 ```
 terraform init
-terraform plan -var="student_name=jsmith"
-terraform apply -var="student_name=jsmith" -var="host_port=8080"
+terraform plan
+terraform apply
 ```
+- Type yes when prompted
+
 #### Verify the container is running
 ```
 docker ps
@@ -175,7 +179,7 @@ terraform state list
 ```
 #### Tear down when done
 ```
-terraform destroy -var="student_name=jsmith"
+terraform destroy
 ```
 
 ## Terraform + libvirt
