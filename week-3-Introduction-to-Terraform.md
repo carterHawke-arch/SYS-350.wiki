@@ -177,6 +177,8 @@ terraform apply
 docker ps
 terraform state list
 ```
+<img width="1468" height="242" alt="image" src="https://github.com/user-attachments/assets/5c52c188-8c85-48c7-a7ab-bca94a4a5bc3" />
+
 #### Tear down when done
 ```
 terraform destroy
@@ -221,8 +223,9 @@ variable "vm_vcpu" {
   type        = number
   default     = 4
 }
-
-# Network (replaces virsh net-define lan.xml + virsh net-start lan)
+```
+- Network (replaces virsh net-define lan.xml + virsh net-start lan)
+```
 resource "libvirt_network" "lan" {
   name      = "${var.student_name}-lan"
   autostart = true
@@ -248,8 +251,9 @@ resource "libvirt_network" "lan" {
     }
   ]
 }
-
-# Storage pool (replaces virsh pool-define-as default dir /var/lib/libvirt/images)
+```
+- Storage pool (replaces virsh pool-define-as default dir /var/lib/libvirt/images)
+```
 resource "libvirt_pool" "default" {
   name = "${var.student_name}-default"
   type = "dir"
@@ -263,8 +267,9 @@ resource "libvirt_pool" "default" {
     }
   }
 }
-
-# Base image (replaces wget + manual qcow2 download)
+```
+- Base image (replaces wget + manual qcow2 download)
+```
 resource "libvirt_volume" "ubuntu_base" {
   name = "ubuntu-base.qcow2"
   pool = "${var.student_name}-default"
@@ -283,8 +288,9 @@ resource "libvirt_volume" "ubuntu_base" {
 
   depends_on = [libvirt_pool.default]
 }
-
-# VM disk (replaces qemu-img create -b + virt-install --disk)
+```
+- VM disk (replaces qemu-img create -b + virt-install --disk)
+```
 resource "libvirt_volume" "ubuntu_disk" {
   name     = "${var.student_name}-ubuntu-server.qcow2"
   pool     = libvirt_pool.default.name
@@ -303,8 +309,9 @@ resource "libvirt_volume" "ubuntu_disk" {
     }
   }
 }
-
-# VM domain (replaces virt-install)
+```
+- VM domain (replaces virt-install)
+```
 resource "libvirt_domain" "ubuntu_server" {
   name   = "${var.student_name}-ubuntu-server"
   memory = var.vm_memory
@@ -391,13 +398,19 @@ terraform plan
 terraform apply
 ```
 <img width="1068" height="214" alt="image" src="https://github.com/user-attachments/assets/5c9f4002-698c-4d33-a312-7b146ac8c980" />
+
 ```
 virsh list --all
 ```
+
 <img width="844" height="100" alt="image" src="https://github.com/user-attachments/assets/23533d64-71f7-4869-b9c0-6c6d2dd3f6fe" />
+
 ```
 virsh net-list --all
 ```
+
+<img width="904" height="105" alt="image" src="https://github.com/user-attachments/assets/2cee55c2-cf23-4abb-8fb5-22fc366dd046" />
+
 
 ## Version Control
 ```
