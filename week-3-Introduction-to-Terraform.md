@@ -184,7 +184,7 @@ terraform destroy
 
 ## Terraform + libvirt
 
-#### Create main-libvirt.tf with provider block
+#### Create main-libvirt.tf 
 ```
 terraform {
   required_providers {
@@ -198,9 +198,31 @@ terraform {
 provider "libvirt" {
   uri = "qemu:///system"
 }
-```
-#### Add the libvirt_network resource
-```
+
+# Shared server: your student identifier prefixes all resource names
+variable "student_name" {
+  type        = string
+  description = "Your student identifier (e.g., jsmith, mgarcia)"
+
+  validation {
+    condition     = can(regex("^[a-z]{2,10}$", var.student_name))
+    error_message = "Student name must be 2-10 lowercase letters."
+  }
+}
+
+variable "vm_memory" {
+  description = "VM memory in KiB"
+  type        = number
+  default     = 1048576 # 1 GB
+}
+
+variable "vm_vcpu" {
+  description = "Number of virtual CPUs"
+  type        = number
+  default     = 4
+}
+
+# Network (replaces virsh net-define lan.xml + virsh net-start lan)
 resource "libvirt_network" "lan" {
   name      = "${var.student_name}-lan"
   autostart = true
@@ -226,5 +248,154 @@ resource "libvirt_network" "lan" {
     }
   ]
 }
+
+# Storage pool (replaces virsh pool-define-as default dir /var/lib/libvirt/images)
+resource "libvirt_pool" "default" {
+  name = "${var.student_name}-default"
+  type = "dir"
+
+  target = {
+    path = "/var/lib/libvirt/images"
+    permissions = {
+      owner = 64055
+      group = 64055
+      mode  = "0750"
+    }
+  }
+}
+
+# Base image (replaces wget + manual qcow2 download)
+resource "libvirt_volume" "ubuntu_base" {
+  name = "ubuntu-base.qcow2"
+  pool = "${var.student_name}-default"
+
+  target = {
+    format = {
+      type = "qcow2"
+    }
+  }
+
+  create = {
+    content = {
+      url = "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"
+    }
+  }
+
+  depends_on = [libvirt_pool.default]
+}
+
+# VM disk (replaces qemu-img create -b + virt-install --disk)
+resource "libvirt_volume" "ubuntu_disk" {
+  name     = "${var.student_name}-ubuntu-server.qcow2"
+  pool     = libvirt_pool.default.name
+  capacity = 42949672960 # 40 GB
+
+  target = {
+    format = {
+      type = "qcow2"
+    }
+  }
+
+  backing_store = {
+    path = libvirt_volume.ubuntu_base.path
+    format = {
+      type = "qcow2"
+    }
+  }
+}
+
+# VM domain (replaces virt-install)
+resource "libvirt_domain" "ubuntu_server" {
+  name   = "${var.student_name}-ubuntu-server"
+  memory = var.vm_memory
+  vcpu   = var.vm_vcpu
+  type   = "kvm"
+
+  os = {
+    type         = "hvm"
+    type_arch    = "x86_64"
+    type_machine = "q35"
+  }
+
+  devices = {
+    disks = [
+      {
+        source = {
+          volume = {
+            pool   = "${var.student_name}-default"
+            volume = libvirt_volume.ubuntu_disk.name
+          }
+        }
+        target = {
+          bus = "virtio"
+          dev = "vda"
+        }
+        driver = {
+          type = "qcow2"
+        }
+      }
+    ]
+
+    interfaces = [
+      {
+        type  = "network"
+        model = { type = "virtio" }
+        source = {
+          network = {
+            network = libvirt_network.lan.name
+          }
+        }
+      }
+    ]
+
+    graphics = [
+      {
+        vnc = {
+          auto_port = true
+          listen    = "127.0.0.1"
+        }
+      }
+    ]
+  }
+
+  running = true
+}
+
+output "lan_network_name" {
+  value = libvirt_network.lan.name
+}
+
+output "vm_name" {
+  value = libvirt_domain.ubuntu_server.name
+}
 ```
-#### Add the libvirt_pool resource
+#### create terraform.tfvars
+```
+student_name = "carterh"
+```
+
+#### AppArmor quick fix
+```
+sudo vi /etc/libvirt/qemu.conf
+```
+- find the line with security_driver and set it to "none"
+- write and quit
+```
+sudo systemctl restart libvirtd
+```
+
+#### Try it
+```
+terraform init
+terraform plan
+terraform apply
+```
+<img width="1068" height="214" alt="image" src="https://github.com/user-attachments/assets/5c9f4002-698c-4d33-a312-7b146ac8c980" />
+```
+virsh list --all
+```
+<img width="844" height="100" alt="image" src="https://github.com/user-attachments/assets/23533d64-71f7-4869-b9c0-6c6d2dd3f6fe" />
+```
+virsh net-list --all
+```
+```
