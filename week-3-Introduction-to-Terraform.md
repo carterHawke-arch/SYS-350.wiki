@@ -398,4 +398,9 @@ virsh list --all
 ```
 virsh net-list --all
 ```
+
+## Version Control
+```
+terraform fmt # formats code
+terraform validate # validate syntax
 ```
