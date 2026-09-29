@@ -2,36 +2,21 @@
 
 #### Create the project directory
 
-```
+```bash
 mkdir ~/lamp-stack
 cd ~/lamp-stack
-```
-
-#### Create the db directory
-
-```
 mkdir db
-```
-
-#### Create the php directory
-
-```
 mkdir php
-```
-
-#### Create the php/src directory
-
-```
 mkdir php/src
 ```
 
 #### Create docker-compose.yml
 
-```
+```bash
 vi docker-compose.yml
 ```
 
-```
+```bash
 services:
   db:
     image: mysql:8.0
@@ -73,11 +58,11 @@ networks:
 
 #### Create db/init.sql
 
-```
+```bash
 vi db/init.sql
 ```
 
-```
+```bash
 CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100)
@@ -88,11 +73,11 @@ INSERT INTO users (name) VALUES ('Alice'), ('Bob');
 
 #### Create php/Dockerfile
 
-```
+```bash
 vi php/Dockerfile
 ```
 
-```
+```bash
 FROM php:8.2-apache
 
 ## Install PHP extensions for MySQL connectivity
@@ -107,11 +92,11 @@ RUN chown -R www-data:www-data /var/www/html
 
 ## Create php/src/index.php
 
-```
+```bash
 vi php/src/index.php
 ```
 
-```
+```bash
 <?php
 $host = getenv('DB_HOST');
 $user = getenv('DB_USER');
@@ -130,7 +115,7 @@ try {
 ?>
 ```
 #### Structure
-```
+```bash
 lamp-stack/
 ├── docker-compose.yml
 ├── db/
@@ -143,14 +128,14 @@ lamp-stack/
 
 ## Build and start the stack
 
-```
+```bash
 docker compose up -d
 docker compose ps
 ```
 
 #### Test with curl
 
-```
+```bash
 # connection will fail if you curl before MySQL is done setting up
 curl http://localhost:8080
 ```
@@ -159,7 +144,7 @@ curl http://localhost:8080
 
 #### Tear down the stack
 
-```
+```bash
 docker compose down
 ```
 
@@ -169,7 +154,7 @@ docker compose down
 
 A copy of the Compose project is used as the starting point. The docker-compose.yml file is removed because Terraform replaces it. The db and php directories stay because main.tf references them.
 
-```
+```bash
 cd ~/terraform-infra
 cp -r ~/lamp-stack
 cd lamp-stack
@@ -178,11 +163,11 @@ rm docker-compose.yml
 
 ## Create main.tf
 
-```
+```bash
 vi main.tf
 ```
 
-```
+```bash
 # main.tf - LAMP Stack with Terraform (scalable)
 
 terraform {
@@ -292,11 +277,11 @@ resource "docker_container" "web" {
 
 ## Create variables.tf
 
-```
+```bash
 vi variables.tf
 ```
 
-```
+```bash
 # variables.tf - All variable definitions for the LAMP stack
 
 variable "student_name" {
@@ -349,11 +334,11 @@ variable "web_count" {
 
 ## Create outputs.tf
 
-```
+```bash
 vi outputs.tf
 ```
 
-```
+```bash
 # outputs.tf
 
 output "web_urls" {
@@ -372,11 +357,11 @@ output "container_names" {
 
 ## Create terraform.tfvars
 
-```
+```bash
 vi terraform.tfvars
 ```
 
-```
+```bash
 # terraform.tfvars - carterh
 student_name = "carterh"
 web_port     = 9999
@@ -385,45 +370,41 @@ web_count    = 1
 
 ## Initialize
 
-```
+```bash
 terraform init
 terraform validate
 ```
 
 ## Deploy with 1 web container
 
-```
+```bash
 terraform plan
 terraform apply
 ```
 
 <img width="1066" height="362" alt="image" src="https://github.com/user-attachments/assets/e969c05c-385a-4d94-857a-4119544c1fa5" />
 
-```
+```bash
 docker ps --filter "name=carterh"
 sleep 30
 curl http://localhost:9999
 ```
 
-```
-Connected to MySQL successfully!<br>Current DB time: YYYY-MM-DD HH:MM:SS
-```
-
 ## Scale to 10 web containers
 
 Change web_count to 10 in terraform.tfvars. Terraform creates 9 more web containers and leaves the other one
-```
+```bsah
 vi terraform.tfvars
 terraform apply
 ```
 <img width="354" height="258" alt="image" src="https://github.com/user-attachments/assets/211c8cec-b805-46b4-b697-78f373a0ff82" />
 
-```
+```bash
 docker ps --filter "name=carterh"
 ```
 <img width="1181" height="267" alt="image" src="https://github.com/user-attachments/assets/069d62ce-7125-4be9-9967-0e4d5a8133d6" />
 
-```
+```bash
 for port in $(seq 9999 10008); do curl -s http://localhost:$port | head -1; echo; done
 ```
 <img width="1113" height="187" alt="image" src="https://github.com/user-attachments/assets/b5a037fa-aa2f-4053-8b6a-02698a169d65" />
@@ -439,7 +420,7 @@ Change web_count back to 1 in terraform.tfvars. Terraform destroys the 9 extra c
 
 Removes every container, the network, the volume, and the images. The docker ps check should return no containers
 
-```
+```bash
 terraform destroy
 docker ps --filter "name=carterh"
 ```
