@@ -160,5 +160,5 @@ curl http://localhost:8080
 #### Tear down the stack
 
 ```
-docker compose down -v
+docker compose down
 ```
