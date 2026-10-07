@@ -297,7 +297,6 @@ docker network ls --filter name=carter
 # Browser: open the Gitea URL on your host IP
 # http://192.168.3.211:9000   (carter)
 ```
-<img width="959" height="1080" alt="image" src="https://github.com/user-attachments/assets/e8bb8fef-48a0-4590-8557-52061bdbe969" />
 
 ## Wordpress and MySQL
 `terraform.tfvars`
@@ -346,9 +345,8 @@ docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
 
 ```
 # Browser: WordPress setup wizard
-# http://192.168.3.x:9007   (carter)
+# http://192.168.3.211:9007   (carter)
 ```
-<img width="958" height="405" alt="image" src="https://github.com/user-attachments/assets/deac6516-3097-4804-b77c-eb55120b0965" />
 
 If the browser shows a database error, the usual cause is a mismatch between `WORDPRESS_DB_HOST` and the actual MySQL container name. Run `docker ps --format '{{.Names}}'` and compare. WordPress also needs a minute after MySQL starts before the wizard succeeds.
 
