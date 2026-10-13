@@ -575,7 +575,6 @@ terraform console
 
 #### Validate, plan, apply
 ```bash
-terraform init
 terraform validate
 terraform plan
 sudo -v
@@ -584,7 +583,7 @@ terraform apply
 
 #### Some things I ran into
 - **Duplicate blocks:** I pasted the VM section into `main.tf` twice and the `vms` map into tfvars twice. `terraform validate` catches it ("Duplicate resource" or "Attribute redefined"). Found the repeats with `grep -n '^resource\|^output' main.tf` and deleted the second copies.
-- **Tainted Windows disks:** the first apply got interrupted mid-copy, so Terraform marked both Windows disk copies tainted and redid them on the next apply. `sudo -v` before applying keeps `sudo cp` from hanging on a password prompt.
+- **Tainted Windows disks:** the first apply got interrupted mid-copy, so Terraform marked both Windows disk copies tainted and redid them on the next apply.
 
 ## Verification
 ```bash
