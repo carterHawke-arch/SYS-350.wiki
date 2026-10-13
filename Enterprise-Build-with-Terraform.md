@@ -107,7 +107,7 @@ variable "networks" {
 variable "corp_octet" {
   description = "Third octet of the KVM NAT subnet (192.168.CORP_OCTET.0/24). Student A: 50. Student B: 51."
   type        = number
-  default     = 50
+  default     = 11
 
   validation {
     condition     = var.corp_octet >= 1 && var.corp_octet <= 254
@@ -460,3 +460,68 @@ See Wordpress ->
 
 #### code-server:
 <img width="910" height="375" alt="image" src="https://github.com/user-attachments/assets/d90e662c-6607-4012-9372-9540eba8d3b0" />
+
+## KVM and Cloud-Init
+
+- Create the NAT network for the corporate LAN segment
+- How `cloud-init` works on first boot: user-data, passwords, SSH keys
+- Author `cloud-init-server.yaml` for the Ubuntu guest
+- Build volumes and cloud-init disks with `for_each`
+- Copy Windows golden images and define all three domains
+
+All three VMs sit on one NAT network. The third octet comes from `corp_octet` so two students on one host use different subnets:
+
+`main.tf`
+```bash
+# main.tf: Phase 4, libvirt network, cloud-init, volumes, domains
+
+resource "libvirt_network" "corp" {
+  name      = "${var.student_name}-corp-lan"
+  autostart = true
+
+  forward = {
+    mode = "nat"
+  }
+
+  ips = [{
+    address = "192.168.${var.corp_octet}.1"
+    prefix  = 24
+    family  = "ipv4"
+    dhcp = {
+      ranges = [{
+        start = "192.168.${var.corp_octet}.100"
+        end   = "192.168.${var.corp_octet}.254"
+      }]
+    }
+  }]
+}
+```
+
+- Terraform's `libvirt_cloudinit_disk` resource builds a small ISO and attaches it to the VM. That ISO holds three logical files:
+
+| File | Source in Terraform | What It Carries |
+|---|---|---|
+| `user-data` | `user_data = templatefile("cloud-init-server.yaml", ...)` | Your YAML: users, passwords, SSH keys, packages, commands |
+| `meta-data` | `meta_data = yamlencode({...})` | Instance ID and local hostname |
+| `network-config` | Optional (DHCP is the default on these VMs) | Static network settings if you need them |
+
+- Before creating cloud-init-server.yaml, generate a SHA-512 hash on the hypervisor host. openssl passwd -6 prompts for the password and prints the hash:
+
+`cloud-init-server.yaml`
+```bash
+# users block: hash goes in hashed_passwd
+users:
+  - default
+  - name: ${student_name}
+    lock_passwd: false
+    hashed_passwd: $6$rounds=65536$sys350salt$K3f...longhash...==
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+
+ssh_pwauth: true
+
+# runcmd: chpasswd -e accepts an already-hashed password
+runcmd:
+  - echo 'root:$6$rounds=65536$sys350salt$K3f...longhash...==' | chpasswd -e
+  - systemctl restart sshd
+```
