@@ -525,3 +525,73 @@ runcmd:
   - echo 'root:$6$rounds=65536$sys350salt$K3f...longhash...==' | chpasswd -e
   - systemctl restart sshd
 ```
+
+| Block | Type | Purpose |
+|---|---|---|
+| `libvirt_network.corp` | Resource | NAT network `carter-corp-lan` for all three VMs, gateway `.1`, DHCP `.100` to `.254` on `192.168.50.0/24`. |
+| `tls_private_key.deploy` | Resource | ED25519 SSH keypair. The public key goes into cloud-init. |
+| `output "deploy_private_key_pem"` | Output | The private key (sensitive), exported with `terraform output -raw` for key-based SSH. |
+| `libvirt_cloudinit_disk.init` | Resource (`for_each`, Ubuntu only) | Builds the cloud-init ISO from `cloud-init-server.yaml` plus per-VM meta-data. |
+| `libvirt_volume.ubuntu_base` | Resource (`for_each`, Ubuntu only) | Base qcow2 volume from the Ubuntu cloud image. |
+| `libvirt_volume.vm_disk` | Resource (`for_each`, Ubuntu only) | 20 GB copy-on-write disk backed by the base volume. |
+| `terraform_data.windows_disk` | Resource (`for_each`, Windows only) | Copies the golden Windows image with `sudo cp` and removes the copy on destroy. |
+| `libvirt_domain.windows` | Resource (`for_each`, UEFI VMs) | Windows VMs: q35, UEFI with OVMF, SATA disk, e1000e NIC on the corp LAN. |
+| `libvirt_domain.ubuntu` | Resource (`for_each`, cloud-init VMs) | Ubuntu VM: q35, BIOS, virtio disk, cloud-init ISO as a CD-ROM, virtio NIC. |
+| `output "docker_services"` | Output | Container name, image, network, and ports for every service. |
+| `output "kvm_vms"` | Output | Memory and vCPU summary for the Ubuntu VM. |
+| `output "corp_network"` | Output | Name of the KVM NAT network. |
+
+## terraform.tfvars: Images and VMs
+Images are all in `/opt/images/`. The Ubuntu one is the **cloud image**, not the live-server installer ISO (I learned that the hard way). The ISO has no cloud-init, so it won't work here.
+```bash
+# VM images
+cloud_image_path      = "/opt/images/ubuntu-cloud-srv"
+win_server_image_path = "/opt/images/win2k25.qcow2"
+win11_image_path      = "/opt/images/win11.qcow2"
+
+# KVM virtual machines
+vms = {
+  "carter-win-srv" = {
+    os = "win-server"
+  }
+  "carter-win11" = {
+    os = "win11"
+  }
+  "carter-ubuntu-srv" = {
+    os        = "ubuntu-server"
+    memory_mb = 2048
+    vcpu      = 1
+  }
+}
+```
+
+Check that Terraform resolves the right image paths:
+```bash
+terraform console
+> local.vms["carter-ubuntu-srv"].image
+> local.vms["carter-win-srv"].image
+> local.vms["carter-win11"].image
+```
+
+#### Validate, plan, apply
+```bash
+terraform init
+terraform validate
+terraform plan
+sudo -v
+terraform apply
+```
+
+#### Some things I ran into
+- **Duplicate blocks:** I pasted the VM section into `main.tf` twice and the `vms` map into tfvars twice. `terraform validate` catches it ("Duplicate resource" or "Attribute redefined"). Found the repeats with `grep -n '^resource\|^output' main.tf` and deleted the second copies.
+- **Tainted Windows disks:** the first apply got interrupted mid-copy, so Terraform marked both Windows disk copies tainted and redid them on the next apply. `sudo -v` before applying keeps `sudo cp` from hanging on a password prompt.
+
+## Verification
+```bash
+virsh -c qemu:///system list --all
+```
+#### VMs running:
+`carter-win-srv` and `carter-win11` are up and running. (`ubuntu-server` in that list isn't mine.)
+
+> **🚧 In progress:** The Ubuntu VM (`carter-ubuntu-srv`) hasn't been created yet. The apply failed with `Storage pool 'default' not found`, since this host doesn't have a libvirt storage pool named `default`, and the Ubuntu volumes need one. Next up: figure out the default pool (`virsh pool-list --all`), re-apply to create the Ubuntu VM, then finish the cloud-init, SSH, and ping checks below.
+
