@@ -866,3 +866,58 @@ Local ports 13389/13390 are used instead of 3389 to avoid collision.
 #### RDP Windows 11:
 <img width="776" height="541" alt="image" src="https://github.com/user-attachments/assets/67fa35db-a5f7-41ea-be7d-e7e42f0556ed" />
 
+## Add/Remove Demo
+The whole point of the `services` map is that tfvars controls what runs. To remove a service, comment it out and apply. No `terraform destroy` needed.
+
+#### 1. Comment out code-server
+`terraform.tfvars`
+```hcl
+#  codeserver = {
+#    image   = "codercom/code-server:latest"
+#    network = "devops"
+#    ports   = [{ internal = 8080, external = 9008 }]
+#    env = {
+#      PASSWORD = "passwd"
+#    }
+#  }
+```
+
+#### 2. Plan
+```bash
+terraform plan
+```
+Only `docker_container.service["codeserver"]` is marked for destruction. Nothing else changes.
+
+#### Plan (1 to destroy):
+
+#### 3. Apply
+```bash
+terraform apply
+```
+
+#### Apply (1 destroyed):
+
+#### 4. Verify only code-server is gone
+```bash
+docker ps | grep carter
+```
+
+#### Containers without code-server:
+<img width="1273" height="346" alt="image" src="https://github.com/user-attachments/assets/83a79817-c7ed-493a-9682-6873681b7e2e" />
+
+#### 5. Add it back
+Uncomment the block, then:
+```bash
+terraform apply
+```
+
+#### Apply (1 added):
+
+#### Containers with code-server back:
+<img width="1271" height="382" alt="image" src="https://github.com/user-attachments/assets/23d32e01-b03d-430b-bbcc-eec758cbf56e" />
+
+| Step | Result |
+|---|---|
+| Comment out `codeserver` + apply | Only `carter-codeserver` destroyed, other containers stay Up |
+| Uncomment + apply | `carter-codeserver` recreated |
+
