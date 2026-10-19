@@ -805,12 +805,6 @@ Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
 | `fDenyTSConnections = 0` | Turns Remote Desktop on |
 | `Enable-NetFirewallRule -DisplayGroup "Remote Desktop"` | Opens port 3389 in the firewall |
 
-#### Ping test
-From the Ubuntu VM:
-```bash
-ping -c 4 192.168.11.198
-ping -c 4 192.168.11.191
-```
 
 ## Verification
 ```bash
@@ -846,6 +840,8 @@ Then in Remote Desktop Connection (`mstsc`):
 Local ports 13389/13390 are used instead of 3389 to avoid collision.
 
 #### RDP Windows Server:
+<img width="781" height="538" alt="image" src="https://github.com/user-attachments/assets/7e30f2a7-b6bc-4929-9729-91ffa26c9c5e" />
 
 #### RDP Windows 11:
+<img width="779" height="541" alt="image" src="https://github.com/user-attachments/assets/78a9fbcb-8a14-410d-9064-266cd21890e4" />
 
