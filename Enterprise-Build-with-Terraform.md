@@ -585,6 +585,233 @@ terraform apply
 - **Duplicate blocks:** I pasted the VM section into `main.tf` twice and the `vms` map into tfvars twice. `terraform validate` catches it ("Duplicate resource" or "Attribute redefined"). Found the repeats with `grep -n '^resource\|^output' main.tf` and deleted the second copies.
 - **Tainted Windows disks:** the first apply got interrupted mid-copy, so Terraform marked both Windows disk copies tainted and redid them on the next apply.
 
+## Windows Boot Fixes (updated lab guide)
+
+The instructor's updated guide fixed the two Windows problems:
+- **Windows Server** sat at the UEFI menu because `win2k25.qcow2` is a **BIOS/MBR** image (checked with `fdisk -l`, it showed `Disklabel type: dos`)
+- **Windows 11** looped in Automatic Repair because libvirt's default `qemu64` CPU is missing features Win11 needs
+
+#### win-server profile
+`main.tf` (inside `locals`)
+```bash
+    win-server = {
+      image      = var.win_server_image_path
+      vcpu       = 2
+      memory_mb  = 2048
+      disk_bus   = "sata"
+      disk_dev   = "sda"
+      nic        = "e1000e"
+      uefi       = false   # BIOS/MBR image
+      loader     = null
+      nvram_tmpl = null
+      cloud_init = false
+    }
+```
+
+#### New Windows domain
+One resource now handles both Windows VMs. UEFI firmware only attaches when the profile says `uefi = true` (Win11), so Server boots under SeaBIOS.
+
+`main.tf`
+```bash
+resource "libvirt_domain" "windows" {
+  for_each = { for k, v in local.vms : k => v if !v.cloud_init }
+
+  name        = each.key
+  memory      = each.value.memory
+  memory_unit = "KiB"
+  vcpu        = each.value.vcpu
+  type        = "kvm"
+  autostart   = true
+  running     = true
+
+  cpu = {
+    mode = "host-passthrough"
+  }
+
+  clock = {
+    offset = "localtime"
+    timer  = [{ name = "hypervclock", present = "yes" }]
+  }
+
+  features = {
+    acpi = true
+    apic = {}
+    smm  = each.value.uefi ? { state = "on" } : null
+    hyper_v = {
+      mode        = "custom"
+      relaxed     = { state = "on" }
+      vapic       = { state = "on" }
+      spinlocks   = { state = "on", retries = 4095 }
+      vp_index    = { state = "on" }
+      runtime     = { state = "on" }
+      synic       = { state = "on" }
+      stimer      = { state = "on", direct = { state = "on" } }
+      frequencies = { state = "on" }
+      tlb_flush   = { state = "on", direct = { state = "on" } }
+      ipi         = { state = "on" }
+      evmcs       = { state = "on" }
+    }
+  }
+
+  os = {
+    type            = "hvm"
+    type_arch       = "x86_64"
+    type_machine    = "q35"
+    firmware        = each.value.uefi ? "efi" : null
+    loader          = each.value.uefi ? each.value.loader : null
+    loader_readonly = each.value.uefi ? "yes" : null
+    loader_type     = each.value.uefi ? "pflash" : null
+    loader_format   = each.value.uefi ? "raw" : null
+    nv_ram = each.value.uefi ? {
+      nv_ram          = "/var/lib/libvirt/qemu/nvram/${each.key}_VARS.fd"
+      template        = each.value.nvram_tmpl
+      template_format = "raw"
+      format          = "raw"
+    } : null
+    boot_devices = [{ dev = "hd" }]
+  }
+
+  devices = {
+    disks = [{
+      source = {
+        file = {
+          file = "/var/lib/libvirt/images/${each.key}.qcow2"
+        }
+      }
+      driver = { type = "qcow2" }
+      target = {
+        dev = each.value.disk_dev
+        bus = each.value.disk_bus
+      }
+    }]
+    interfaces = [{
+      model = { type = each.value.nic }
+      source = {
+        network = { network = libvirt_network.corp.name }
+      }
+    }]
+    graphics = [{
+      vnc = { auto_port = true }
+    }]
+    tpms = [{
+      model = "tpm-crb"
+      backend = {
+        emulator = {
+          version = "2.0"
+        }
+      }
+    }]
+    serials  = [{ type = "pty" }]
+    consoles = [{
+      type   = "pty"
+      target = { type = "serial", port = 0 }
+    }]
+  }
+
+  depends_on = [terraform_data.windows_disk]
+}
+```
+
+| Section | Purpose |
+|---|---|
+| `for_each ... if !v.cloud_init` | Builds a domain for every Windows VM (BIOS or UEFI), not just UEFI ones |
+| `cpu = host-passthrough` | Passes the real CPU through. The default `qemu64` model breaks Windows 11 and Server 2025 |
+| `clock` | Windows-style local time plus the Hyper-V clock |
+| `features.hyper_v` | Hyper-V enlightenments so Windows runs properly under KVM |
+| `features.smm` | Only on for UEFI VMs |
+| `os` firmware / loader / `nv_ram` | Only attached when `uefi = true` (Win11). Server boots BIOS |
+| `devices.disks` | Attaches the copied golden image from `/var/lib/libvirt/images/` |
+| `devices.interfaces` | e1000e NIC on `carter-corp-lan` |
+| `devices.graphics` | VNC console |
+| `devices.tpms` | TPM 2.0 emulator. Win11 turned on Device Encryption during setup and needs a TPM to boot |
+| `depends_on` | Waits for the disk copy before creating the VM |
+
+## Rebuild and Cleanup
+The first apply after the change crashed Terraform (a state panic), which left orphan containers, a network, and a volume that Terraform no longer tracked. Fix:
+
+```bash
+# orphan containers
+docker ps -a --filter name=carter- -q | xargs -r docker rm -f
+
+# orphan libvirt network and volumes
+virsh -c qemu:///system vol-delete carter-ubuntu-srv-base.qcow2 --pool carterh-default
+virsh -c qemu:///system net-destroy carter-corp-lan
+virsh -c qemu:///system net-undefine carter-corp-lan
+
+# cache sudo so the Windows disk copy doesn't time out?
+sudo -v
+terraform apply
+```
+
+| Problem | Fix |
+|---|---|
+| `already in use` / `already exists` | Leftovers not in state. delete the orphans |
+| Tainted `windows_disk` | Terraform re-copies it on the next apply |
+
+## Verification
+
+```bash
+virsh -c qemu:///system list --all
+virsh -c qemu:///system net-dhcp-leases carter-corp-lan
+```
+
+| VM | IP | Hostname |
+|---|---|---|
+| Windows 11 | 192.168.11.191 | DESKTOP-8QM7O7H |
+| Windows Server | 192.168.11.198 | WIN-7A8NTFQTR7H |
+| Ubuntu | 192.168.11.143 | carter-ubuntu-srv |
+
+#### VMs running:
+
+#### VM IPs:
+
+## Accessing the VMs
+
+#### Ubuntu (SSH)
+From the hypervisor, using the password hashed into cloud-init:
+```bash
+ssh carter@192.168.11.143
+cloud-init status
+```
+
+#### Windows (VNC console)
+Find each VM's display:
+```bash
+virsh -c qemu:///system vncdisplay carter-win-srv
+virsh -c qemu:///system vncdisplay carter-win11
+```
+
+From my laptop, opened a tunnel and left running:
+```bash
+ssh -L 5902:localhost:5902 -L 5903:localhost:5903 carter@192.168.3.211
+```
+
+Then connect a VNC viewer to `127.0.0.1:5902` and `127.0.0.1:5903`. Log in with admin
+
+#### Allow ping and RDP on each Windows VM
+Admin PowerShell:
+```powershell
+# allow ping
+New-NetFirewallRule -DisplayName "Allow ICMPv4" -Protocol ICMPv4 -IcmpType 8 -Action Allow
+
+# enable Remote Desktop
+Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name fDenyTSConnections -Value 0
+Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+```
+
+| Command | Purpose |
+|---|---|
+| `New-NetFirewallRule ... ICMPv4` | Windows blocks ping by default. This allows echo requests (type 8) |
+| `fDenyTSConnections = 0` | Turns Remote Desktop on |
+| `Enable-NetFirewallRule -DisplayGroup "Remote Desktop"` | Opens port 3389 in the firewall |
+
+#### Ping test
+From the Ubuntu VM:
+```bash
+ping -c 4 192.168.11.198
+ping -c 4 192.168.11.191
+```
+
 ## Verification
 ```bash
 virsh list --all
@@ -602,4 +829,23 @@ virsh list --all
 ## Ubuntu pinging windows11 and srv
 <img width="747" height="443" alt="image" src="https://github.com/user-attachments/assets/1da43780-a2f4-4f75-b139-5d0ec16222e6" />
 
+
+Then in Remote Desktop Connection (`mstsc`):
+
+| VM | Connect to |
+|---|---|
+| Windows Server | `localhost:13389` |
+| Windows 11 | `localhost:13390` |
+
+| Tunnel part | Meaning |
+|---|---|
+| `-L 13389:192.168.11.198:3389` | Laptop port 13389 → hypervisor → Windows Server's RDP port |
+| `-L 13390:192.168.11.191:3389` | Laptop port 13390 → hypervisor → Windows 11's RDP port |
+| `carter@192.168.3.211` | The hypervisor the tunnel goes through |
+
+Local ports 13389/13390 are used instead of 3389 to avoid collision.
+
+#### RDP Windows Server:
+
+#### RDP Windows 11:
 
