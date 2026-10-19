@@ -350,19 +350,6 @@ docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
 
 If the browser shows a database error, the usual cause is a mismatch between `WORDPRESS_DB_HOST` and the actual MySQL container name. Run `docker ps --format '{{.Names}}'` and compare. WordPress also needs a minute after MySQL starts before the wizard succeeds.
 
-## Network Isolation test
-
-Containers on `carter-devops-net` cannot reach containers on `carter-web-net`. Test it from Gitea:
-```bash
-# From the host: get the MySQL container IP on the web segment
-docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' carter-mysql
-
-# Try to reach MySQL from a container on a different network
-docker run --rm --network carter-devops-net curlimages/curl \
-  curl -m 3 http://172.18.0.2:9306 || echo "Blocked (expected)"
-```
-<img width="1142" height="247" alt="image" src="https://github.com/user-attachments/assets/558feb16-6510-44ee-9048-2c00518bd7a6" />
-
 ## Apply Pattern to remaining services
 
 `terraform.tfvars`
@@ -460,6 +447,20 @@ See Wordpress ->
 
 #### code-server:
 <img width="910" height="375" alt="image" src="https://github.com/user-attachments/assets/d90e662c-6607-4012-9372-9540eba8d3b0" />
+
+## Network Isolation test
+
+Containers on `carter-devops-net` cannot reach containers on `carter-web-net`. Test it from Gitea:
+```bash
+# From the host: get the MySQL container IP on the web segment
+docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' carter-mysql
+
+# Try to reach MySQL from a container on a different network
+docker run --rm --network carter-devops-net curlimages/curl \
+  curl -m 3 http://172.18.0.2:9306 || echo "Blocked (expected)"
+```
+<img width="1142" height="247" alt="image" src="https://github.com/user-attachments/assets/558feb16-6510-44ee-9048-2c00518bd7a6" />
+
 
 ## KVM and Cloud-Init
 
