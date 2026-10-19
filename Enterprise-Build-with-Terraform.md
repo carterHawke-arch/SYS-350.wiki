@@ -587,10 +587,19 @@ terraform apply
 
 ## Verification
 ```bash
-virsh -c qemu:///system list --all
+virsh list --all
 ```
-#### VMs running:
-`carter-win-srv` and `carter-win11` are up and running. (`ubuntu-server` in that list isn't mine.)
 
-> **🚧 In progress:** The Ubuntu VM (`carter-ubuntu-srv`) hasn't been created yet. The apply failed with `Storage pool 'default' not found`, since this host doesn't have a libvirt storage pool named `default`, and the Ubuntu volumes need one. Next up: figure out the default pool (`virsh pool-list --all`), re-apply to create the Ubuntu VM, then finish the cloud-init, SSH, and ping checks below.
+<img width="472" height="150" alt="image" src="https://github.com/user-attachments/assets/dbb80d70-b09c-4dd4-825a-34185d9532d0" />
+
+
+## Windows 11
+<img width="794" height="565" alt="image" src="https://github.com/user-attachments/assets/13ee3df2-6be2-4af9-857b-2ac2465013f4" />
+
+## Windows Server
+<img width="1218" height="688" alt="image" src="https://github.com/user-attachments/assets/f1bf5fa7-512b-4400-8ef7-471598f2671a" />
+
+## Ubuntu pinging windows11 and srv
+<img width="747" height="443" alt="image" src="https://github.com/user-attachments/assets/1da43780-a2f4-4f75-b139-5d0ec16222e6" />
+
 
