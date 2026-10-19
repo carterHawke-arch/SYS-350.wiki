@@ -824,7 +824,27 @@ virsh list --all
 <img width="747" height="443" alt="image" src="https://github.com/user-attachments/assets/1da43780-a2f4-4f75-b139-5d0ec16222e6" />
 
 
-Then in Remote Desktop Connection (`mstsc`):
+#### Enable RDP
+Admin PowerShell on each Windows VM:
+
+```powershell
+# Turn on Remote Desktop
+Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name fDenyTSConnections -Value 0
+
+# Open the RDP firewall rules
+Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+
+# Confirm it's listening on 3389
+Get-NetTCPConnection -LocalPort 3389 -State Listen
+```
+
+| Command | Purpose |
+|---|---|
+| `fDenyTSConnections = 0` | Turns Remote Desktop on |
+| `Enable-NetFirewallRule -DisplayGroup "Remote Desktop"` | Opens port 3389 in the Windows firewall |
+| `Get-NetTCPConnection -LocalPort 3389 -State Listen` | Confirms RDP is listening (state `Listen` on `0.0.0.0` and `::`) |Then in Remote Desktop 
+
+Connection (`mstsc`):
 
 | VM | Connect to |
 |---|---|
@@ -843,5 +863,5 @@ Local ports 13389/13390 are used instead of 3389 to avoid collision.
 <img width="781" height="538" alt="image" src="https://github.com/user-attachments/assets/7e30f2a7-b6bc-4929-9729-91ffa26c9c5e" />
 
 #### RDP Windows 11:
-<img width="779" height="541" alt="image" src="https://github.com/user-attachments/assets/78a9fbcb-8a14-410d-9064-266cd21890e4" />
+<img width="776" height="541" alt="image" src="https://github.com/user-attachments/assets/67fa35db-a5f7-41ea-be7d-e7e42f0556ed" />
 
