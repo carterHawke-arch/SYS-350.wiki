@@ -103,6 +103,8 @@ I made an `update-greeting` branch off `cicd-floci`, changed the paragraph on th
 
 <img width="917" height="298" alt="image" src="https://github.com/user-attachments/assets/697c2d68-8762-42a2-8241-de6fbae08b4a" />
 
+<img width="853" height="221" alt="image" src="https://github.com/user-attachments/assets/43802098-3b85-4f2c-bedf-7620c74fcc1c" />
+
 ## Reflection
 
 The first runs taught me the most because the pipeline couldn't find my Terraform at all. My repo holds several projects, so the workflow ran from the repo root where there was no `main.tf`, and `fmt -recursive` was scanning folders that weren't part of this lab. Adding `working-directory: ci-cd` showed me that a pipeline only knows what you tell it, and that where a command runs matters as much as what the command is.
