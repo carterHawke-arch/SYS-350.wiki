@@ -39,3 +39,7 @@ firewall
 #9
 
 <img width="883" height="522" alt="image" src="https://github.com/user-attachments/assets/fc6efe89-6be4-4425-bda9-247e3b2ed54f" />
+
+#9.5
+
+<img width="884" height="106" alt="image" src="https://github.com/user-attachments/assets/36ee0575-b262-4659-b88b-95f3032ddd2c" />
