@@ -1,6 +1,6 @@
 ## Ansible and Windows (Module 11 Enrichment)
 
-[Code Here](https://github.com/carterHawke-arch/automation-pd/tree/master/ansible-windows)
+[Code Here](https://github.com/carterHawke-arch/SYS-350/tree/master/ansible-windows)
 
 In this lab Terraform builds two Windows VMs and writes the Ansible inventory for them. Ansible then connects over WinRM, turns the Server Core VM into a domain controller for `carter.local`, and joins the Windows 11 VM to that domain.
 
